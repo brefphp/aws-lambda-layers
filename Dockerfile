@@ -181,6 +181,24 @@ RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
         pecl install redis-6.3.0; \
     fi
 
+# ds: 2.0 removed most of 1.x's classes (Vector, Deque, Stack, Queue…), so both majors are installed
+# as ds1.so and ds2.so, users enable one of them with `extension=ds1` or `extension=ds2`
+# ds 1.x does not compile with PHP 8.6 (only 2.x is developed): ds1 is available up to PHP 8.5
+# ds' latest release (2.0.0) does not compile with PHP 8.6: use its master branch (pinned) until the next release
+RUN set -xe; \
+    build_ds() { \
+        mkdir -p /tmp/ds && cd /tmp/ds \
+        && curl --location --silent --show-error --fail --retry 3 "$1" | tar xzC . --strip-components=1 \
+        && phpize && ./configure && make \
+        && cp modules/ds.so "$(php-config --extension-dir)/$2.so" && cd / && rm -rf /tmp/ds; \
+    }; \
+    if [ "${PHP_VERSION}" -ge 86 ]; then \
+        build_ds https://github.com/php-ds/ext-ds/archive/6e9d66812b0acb9445c446b8dfb79904e0a9bc13.tar.gz ds2; \
+    else \
+        build_ds https://pecl.php.net/get/ds-1.8.0.tgz ds1; \
+        build_ds https://pecl.php.net/get/ds-2.0.0.tgz ds2; \
+    fi
+
 # Gather all extensions in one directory, independent of PHP's internal API version
 RUN set -xe; \
     mkdir -p /usr/local/lib/php/extensions; \
