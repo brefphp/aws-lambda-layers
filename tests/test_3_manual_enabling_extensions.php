@@ -5,6 +5,7 @@ require_once __DIR__ . '/utils.php';
 $extensions = [
     'gd' => function_exists('gd_info'),
     'gmp' => function_exists('gmp_add'),
+    'imagick' => class_exists(\Imagick::class),
     'intl' => class_exists(\Collator::class),
     'apcu' => function_exists('apcu_add'),
     'soap' => class_exists(\SoapClient::class),
@@ -32,4 +33,19 @@ foreach (['JPEG Support', 'PNG Support', 'WebP Support', 'FreeType Support'] as 
         error("gd was compiled without $feature");
     }
     success("[Extension] gd: $feature");
+}
+
+// imagick must read and write the common image formats
+foreach (['png', 'jpeg', 'gif', 'webp', 'avif'] as $format) {
+    try {
+        $image = new \Imagick;
+        $image->newImage(16, 16, 'red');
+        $image->setImageFormat($format);
+        $blob = $image->getImageBlob();
+        $read = new \Imagick;
+        $read->readImageBlob($blob);
+    } catch (\Throwable $e) {
+        error("imagick cannot read/write $format: {$e->getMessage()}");
+    }
+    success("[Extension] imagick: $format");
 }
