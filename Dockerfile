@@ -53,6 +53,8 @@ RUN set -xe; \
         libfreetype-dev \
         # gmp
         libgmp-dev \
+        # imagick
+        libmagickwand-dev \
         # intl
         libicu-dev \
         # gd (JPEG)
@@ -202,6 +204,17 @@ RUN set -xe; \
         build_ds https://pecl.php.net/get/ds-2.0.0.tgz ds2; \
     fi
 
+# imagick's latest release (3.8.1) does not compile with PHP 8.6: use its master branch (pinned) until the next release
+RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
+        mkdir -p /tmp/imagick && cd /tmp/imagick \
+        && curl --location --silent --show-error --fail --retry 3 https://github.com/Imagick/imagick/archive/892c82d3ae3cbdc88d7949e0bab089f64313ed86.tar.gz \
+            | tar xzC . --strip-components=1 \
+        && phpize && ./configure && make && make install && cd / && rm -rf /tmp/imagick; \
+    else \
+        # Empty answer to "prefix of ImageMagick installation": autodetect
+        printf '\n' | pecl install imagick-3.8.1; \
+    fi
+
 # Gather all extensions in one directory, independent of PHP's internal API version
 RUN set -xe; \
     mkdir -p /usr/local/lib/php/extensions; \
@@ -232,6 +245,10 @@ RUN set -xe; \
         libfreetype6 \
         # gmp
         libgmp10 \
+        # imagick: ImageMagick 7 (no Ghostscript, so no PDF), with AVIF (read/write) and HEIC (read)
+        libmagickwand-7.q16-10 \
+        libheif-plugin-aomenc \
+        libheif-plugin-libde265 \
         # intl
         libicu78 \
         # gd (JPEG)

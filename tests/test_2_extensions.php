@@ -148,6 +148,7 @@ $extensionsDisabledByDefault = [
     'gmp' => function_exists('gmp_add'),
     'pdo_dblib' => extension_loaded('pdo_dblib'),
     'ds' => extension_loaded('ds'),
+    'imagick' => class_exists(\Imagick::class),
     'intl' => class_exists(\Collator::class),
     'apcu' => function_exists('apcu_add'),
     'soap' => class_exists(\SoapClient::class),
