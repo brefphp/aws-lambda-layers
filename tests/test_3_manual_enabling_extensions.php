@@ -5,6 +5,7 @@ require_once __DIR__ . '/utils.php';
 $extensions = [
     'gd' => function_exists('gd_info'),
     'gmp' => function_exists('gmp_add'),
+    'pdo_dblib' => in_array('dblib', \PDO::getAvailableDrivers(), true),
     // ds 2.x API (Vector was removed in 2.0)
     'ds2' => class_exists(\Ds\Seq::class) && ! class_exists(\Ds\Vector::class),
     'intl' => class_exists(\Collator::class),
