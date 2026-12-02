@@ -5,6 +5,7 @@ require_once __DIR__ . '/utils.php';
 $extensions = [
     'gd' => function_exists('gd_info'),
     'gmp' => function_exists('gmp_add'),
+    'pdo_dblib' => in_array('dblib', \PDO::getAvailableDrivers(), true),
     'intl' => class_exists(\Collator::class),
     'apcu' => function_exists('apcu_add'),
     'soap' => class_exists(\SoapClient::class),
