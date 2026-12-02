@@ -47,6 +47,8 @@ RUN set -xe; \
         libcurl4-openssl-dev \
         # ffi
         libffi-dev \
+        # pdo_dblib (FreeTDS)
+        freetds-dev \
         # gd (fonts)
         libfreetype-dev \
         # gmp
@@ -152,6 +154,7 @@ RUN CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -ffunction-sections -fdata-
         --with-jpeg \
         --with-webp \
         --with-gmp=shared \
+        --with-pdo-dblib=shared \
         --enable-intl=shared \
         --enable-soap=shared \
         # Needed by `pecl` to install extensions (in this image and in images built on it)
@@ -218,6 +221,8 @@ RUN set -xe; \
         libcurl4t64 \
         # ffi
         libffi8 \
+        # pdo_dblib (FreeTDS)
+        libsybdb5 \
         # gd (fonts)
         libfreetype6 \
         # gmp
