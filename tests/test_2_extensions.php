@@ -147,6 +147,7 @@ $extensionsDisabledByDefault = [
     'gd' => function_exists('gd_info'),
     'gmp' => function_exists('gmp_add'),
     'pdo_dblib' => extension_loaded('pdo_dblib'),
+    'ds' => extension_loaded('ds'),
     'intl' => class_exists(\Collator::class),
     'apcu' => function_exists('apcu_add'),
     'soap' => class_exists(\SoapClient::class),
