@@ -25,14 +25,14 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN set -xe; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        # Generate the build scripts of PHP (./buildconf) and of extensions (phpize, pecl)
+        # Generate the build scripts of PHP (./buildconf) and of extensions (phpize, pie)
         autoconf \
         automake \
         libtool \
         # PHP's parser and lexer generators, checked by ./configure
         bison \
         re2c \
-        # HTTPS certificates, to download PHP's source and PECL extensions
+        # HTTPS certificates, to download PHP's source and extensions
         ca-certificates \
         # Download PHP's source
         curl \
@@ -42,6 +42,8 @@ RUN set -xe; \
         make \
         # Finds the libraries below for ./configure
         pkg-config \
+        # Extracts the extensions downloaded by PIE (it warns when missing)
+        unzip \
         # Headers of the libraries PHP and its extensions use (runtime libraries in the `php` stage below)
         # curl
         libcurl4-openssl-dev \
@@ -156,69 +158,47 @@ RUN CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -ffunction-sections -fdata-
         --with-gmp=shared \
         --with-pdo-dblib=shared \
         --enable-intl=shared \
-        --enable-soap=shared \
-        # Needed by `pecl` to install extensions (in this image and in images built on it)
-        --with-pear
+        --enable-soap=shared
 RUN make -j "$(nproc)"
-# Override PEAR's PHAR URL because pear.php.net is down
-RUN set -xe; \
-    make install PEAR_INSTALLER_URL='https://github.com/pear/pearweb_phars/raw/master/install-pear-nozlib.phar'; \
-    make clean
+RUN make install && make clean
 
-# Optional extensions installed with `pecl`, not enabled by default
+# PIE (https://github.com/php/pie) installs extensions from Packagist, in this image and in images built on it
+# It runs with the PHP built above (it needs its phar, openssl and zip extensions)
+COPY --link --from=ghcr.io/php/pie:1.6.1-bin /pie /usr/local/bin/pie
+
+# Optional extensions, not enabled by default (users enable them with `extension=...`)
 ARG PHP_VERSION
 # APCu's latest release (5.1.28) does not compile with PHP 8.6: use its main branch (pinned) until 5.1.29
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
-        mkdir -p /tmp/apcu && cd /tmp/apcu \
-        && curl --location --silent --show-error --fail --retry 3 https://github.com/krakjoe/apcu/archive/fb2c942552a3f5dab7f4dea4afb5cf0831222c57.tar.gz \
-            | tar xzC . --strip-components=1 \
-        && phpize && ./configure && make && make install && cd / && rm -rf /tmp/apcu; \
-    else \
-        pecl install APCu; \
-    fi
+RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#fb2c942552a3f5dab7f4dea4afb5cf0831222c57'; else v='5.1.28'; fi; \
+    pie install --skip-enable-extension --no-cache "apcu/apcu:$v"
 # phpredis' latest release (6.3.0) does not compile with PHP 8.6: use its develop branch (pinned) until the next release
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
-        mkdir -p /tmp/redis && cd /tmp/redis \
-        && curl --location --silent --show-error --fail --retry 3 https://github.com/phpredis/phpredis/archive/959dee1ca9ed55500cf90365419f8232eca3a99c.tar.gz \
-            | tar xzC . --strip-components=1 \
-        && phpize && ./configure && make && make install && cd / && rm -rf /tmp/redis; \
-    else \
-        pecl install redis-6.3.0; \
-    fi
+RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-develop#959dee1ca9ed55500cf90365419f8232eca3a99c'; else v='6.3.0'; fi; \
+    pie install --skip-enable-extension --no-cache "phpredis/phpredis:$v"
 
 # ds: 2.0 removed most of 1.x's classes (Vector, Deque, Stack, Queue…), so both majors are installed
 # as ds1.so and ds2.so, users enable one of them with `extension=ds1` or `extension=ds2`
 # ds 1.x does not compile with PHP 8.6 (only 2.x is developed): ds1 is available up to PHP 8.5
 # ds' latest release (2.0.0) does not compile with PHP 8.6: use its master branch (pinned) until the next release
 RUN set -xe; \
-    build_ds() { \
-        mkdir -p /tmp/ds && cd /tmp/ds \
-        && curl --location --silent --show-error --fail --retry 3 "$1" | tar xzC . --strip-components=1 \
-        && phpize && ./configure && make \
-        && cp modules/ds.so "$(php-config --extension-dir)/$2.so" && cd / && rm -rf /tmp/ds; \
-    }; \
+    dir="$(php-config --extension-dir)"; \
     if [ "${PHP_VERSION}" -ge 86 ]; then \
-        build_ds https://github.com/php-ds/ext-ds/archive/6e9d66812b0acb9445c446b8dfb79904e0a9bc13.tar.gz ds2; \
+        v2='dev-master#6e9d66812b0acb9445c446b8dfb79904e0a9bc13'; \
     else \
-        build_ds https://pecl.php.net/get/ds-1.8.0.tgz ds1; \
-        build_ds https://pecl.php.net/get/ds-2.0.0.tgz ds2; \
-    fi
+        v2='2.0.0'; \
+        pie install --skip-enable-extension --no-cache php-ds/ext-ds:1.8.0 && mv "$dir/ds.so" "$dir/ds1.so"; \
+    fi; \
+    pie install --skip-enable-extension --no-cache "php-ds/ext-ds:$v2" && mv "$dir/ds.so" "$dir/ds2.so"
 
 # imagick's latest release (3.8.1) does not compile with PHP 8.6: use its master branch (pinned) until the next release
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
-        mkdir -p /tmp/imagick && cd /tmp/imagick \
-        && curl --location --silent --show-error --fail --retry 3 https://github.com/Imagick/imagick/archive/892c82d3ae3cbdc88d7949e0bab089f64313ed86.tar.gz \
-            | tar xzC . --strip-components=1 \
-        && phpize && ./configure && make && make install && cd / && rm -rf /tmp/imagick; \
-    else \
-        # Empty answer to "prefix of ImageMagick installation": autodetect
-        printf '\n' | pecl install imagick-3.8.1; \
-    fi
+RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#892c82d3ae3cbdc88d7949e0bab089f64313ed86'; else v='3.8.1'; fi; \
+    pie install --skip-enable-extension --no-cache "imagick/imagick:$v"
 
 # Gather all extensions in one directory, independent of PHP's internal API version
 RUN set -xe; \
     mkdir -p /usr/local/lib/php/extensions; \
     cp "$(php -r 'echo ini_get("extension_dir");')"/*.so /usr/local/lib/php/extensions/; \
+    # Forget the extensions installed above: users' `pie install` must not resolve our pinned versions again
+    rm -rf /root/.pie; \
     find /usr/local/lib/php/extensions /usr/local/bin/php /usr/local/sbin/php-fpm -type f -exec strip --strip-all {} +
 
 
@@ -291,7 +271,7 @@ RUN set -xe; \
 
 COPY --link --from=build-environment /usr/local/bin/php /usr/local/bin/php
 COPY --link --from=build-environment /usr/local/sbin/php-fpm /usr/local/sbin/php-fpm
-# Only the .so files: the build stage also keeps them in PHP's own extension directory (for pecl and phpize)
+# Only the .so files: the build stage also keeps them in PHP's own extension directory (for pie and phpize)
 COPY --link --from=build-environment /usr/local/lib/php/extensions/*.so /usr/local/lib/php/extensions/
 
 COPY --link src/php.ini /etc/php/conf.d/50-bref.ini
@@ -317,7 +297,7 @@ ENTRYPOINT [ "/lambda-entrypoint.sh" ]
 
 
 # ----------------------------------------------------------------------------
-# The image to build extra extensions: PHP's headers, phpize and pecl on the same base
+# The image to build extra extensions: PHP's headers, phpize and pie on the same base
 FROM build-environment AS build-php
 
 
@@ -327,15 +307,9 @@ FROM build-environment AS build-dev
 
 ARG PHP_VERSION
 # xdebug's latest release (3.5.3) supports PHP up to 8.5: use its main branch (pinned) for PHP 8.6
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then \
-        mkdir -p /tmp/xdebug && cd /tmp/xdebug \
-        && curl --location --silent --show-error --fail --retry 3 https://github.com/xdebug/xdebug/archive/64007df3a0925808022fb87b6c6f06febf058ee2.tar.gz \
-            | tar xzC . --strip-components=1 \
-        && phpize && ./configure --enable-xdebug && make && make install && cd / && rm -rf /tmp/xdebug; \
-    else \
-        pecl install xdebug-3.5.0; \
-    fi; \
-    cp "$(php -r 'echo ini_get("extension_dir");')"/xdebug.so /tmp/xdebug.so
+RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#64007df3a0925808022fb87b6c6f06febf058ee2'; else v='3.5.0'; fi; \
+    pie install --skip-enable-extension --no-cache "xdebug/xdebug:$v"; \
+    cp "$(php-config --extension-dir)"/xdebug.so /tmp/xdebug.so
 
 
 FROM php AS dev
