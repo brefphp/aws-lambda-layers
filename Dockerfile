@@ -42,6 +42,8 @@ RUN set -xe; \
         make \
         # Finds the libraries below for ./configure
         pkg-config \
+        # Extracts the extensions downloaded by PIE (it warns when missing)
+        unzip \
         # Headers of the libraries PHP and its extensions use (runtime libraries in the `php` stage below)
         # curl
         libcurl4-openssl-dev \
@@ -161,6 +163,7 @@ RUN make -j "$(nproc)"
 RUN make install && make clean
 
 # PIE (https://github.com/php/pie) installs extensions from Packagist, in this image and in images built on it
+# It runs with the PHP built above (it needs its phar, openssl and zip extensions)
 COPY --link --from=ghcr.io/php/pie:1.6.1-bin /pie /usr/local/bin/pie
 
 # Optional extensions, not enabled by default (users enable them with `extension=...`)
@@ -194,6 +197,8 @@ RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#892c82d3ae3cbdc88d7949e0b
 RUN set -xe; \
     mkdir -p /usr/local/lib/php/extensions; \
     cp "$(php -r 'echo ini_get("extension_dir");')"/*.so /usr/local/lib/php/extensions/; \
+    # Forget the extensions installed above: users' `pie install` must not resolve our pinned versions again
+    rm -rf /root/.pie; \
     find /usr/local/lib/php/extensions /usr/local/bin/php /usr/local/sbin/php-fpm -type f -exec strip --strip-all {} +
 
 
