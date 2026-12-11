@@ -1,0 +1,6 @@
+# Amazon Linux 2023's crypto policy leaves the post-quantum hybrid out of the TLS groups.
+# Keep the system configuration and offer X25519MLKEM768 first.
+.include = /etc/pki/tls/openssl.cnf
+
+[crypto_policy]
+Groups = *?X25519MLKEM768:*X25519:secp256r1:X448:secp521r1:secp384r1:ffdhe2048:ffdhe3072:ffdhe4096:ffdhe6144:ffdhe8192
