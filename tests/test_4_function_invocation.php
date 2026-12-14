@@ -40,6 +40,14 @@ if ($response['event']['Hello'] !== 'From Bref!') {
     error('Unexpected response: ' . json_encode($response));
 }
 
+if (($response['server']['OPENSSL_CONF'] ?? null) !== '/opt/bref/etc/openssl.cnf') {
+    error('The bootstrap did not set OPENSSL_CONF to /opt/bref/etc/openssl.cnf');
+}
+
+if ($response['openssl_key_and_csr'] !== true) {
+    error('Failed to generate a private key and a CSR with the default OpenSSL configuration');
+}
+
 if ($response['memory_limit'] !== '586M') {
     error('Failed to load php.ini from /var/task/php/conf.d/');
 }
