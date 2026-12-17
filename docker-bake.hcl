@@ -14,10 +14,10 @@ variable "DOCKER_PLATFORM" {
 # Supported PHP versions: https://www.php.net/downloads
 variable "FULL_PHP_VERSIONS" {
     default = {
-        "83" = "8.3.37"
-        "84" = "8.4.28"
-        "85" = "8.5.13"
-        "86" = "8.6.0"
+        "83" = "8.3.38"
+        "84" = "8.4.29"
+        "85" = "8.5.14"
+        "86" = "8.6.1"
     }
 }
 
