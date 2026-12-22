@@ -168,9 +168,7 @@ COPY --link --from=ghcr.io/php/pie:1.6.1-bin /pie /usr/local/bin/pie
 
 # Optional extensions, not enabled by default (users enable them with `extension=...`)
 ARG PHP_VERSION
-# APCu's latest release (5.1.28) does not compile with PHP 8.6: use its main branch (pinned) until 5.1.29
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#fb2c942552a3f5dab7f4dea4afb5cf0831222c57'; else v='5.1.28'; fi; \
-    pie install --skip-enable-extension --no-cache "apcu/apcu:$v"
+RUN pie install --skip-enable-extension --no-cache apcu/apcu:5.2.0
 # phpredis' latest release (6.3.0) does not compile with PHP 8.6: use its develop branch (pinned) until the next release
 RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-develop#959dee1ca9ed55500cf90365419f8232eca3a99c'; else v='6.3.0'; fi; \
     pie install --skip-enable-extension --no-cache "phpredis/phpredis:$v"
