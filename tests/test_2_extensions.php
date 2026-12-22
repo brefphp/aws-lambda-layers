@@ -153,6 +153,7 @@ $extensionsDisabledByDefault = [
     'apcu' => function_exists('apcu_add'),
     'soap' => class_exists(\SoapClient::class),
     'redis' => class_exists(\Redis::class),
+    'tideways' => extension_loaded('tideways'),
 ];
 foreach ($extensionsDisabledByDefault as $extension => $test) {
     if ($test) {

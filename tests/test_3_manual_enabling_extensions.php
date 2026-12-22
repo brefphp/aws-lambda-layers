@@ -14,6 +14,7 @@ $extensions = [
     'soap' => class_exists(\SoapClient::class),
     // TODO redis is not available on PHP 8.5 yet
     'redis' => PHP_VERSION_ID >= 80500 ? true : class_exists(\Redis::class),
+    'tideways' => class_exists(\Tideways\Profiler::class),
 ];
 
 $extensionDir = ini_get('extension_dir');

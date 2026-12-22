@@ -14,6 +14,11 @@ ARG PHP_VERSION
 ARG FULL_PHP_VERSION
 
 
+# Tideways' extension, compiled by Tideways for x86 and ARM and for every PHP version (it is not open source)
+# https://tideways.com/profiler/downloads
+FROM ghcr.io/tideways/php:5.49.2 AS tideways
+
+
 # Lambda's entrypoint and Runtime Interface Emulator (to run the image locally)
 FROM public.ecr.aws/lambda/provided:al2023 AS lambda-runtime-interface
 
@@ -192,6 +197,13 @@ RUN set -xe; \
 # imagick's latest release (3.8.1) does not compile with PHP 8.6: use its master branch (pinned) until the next release
 RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-master#892c82d3ae3cbdc88d7949e0bab089f64313ed86'; else v='3.8.1'; fi; \
     pie install --skip-enable-extension --no-cache "imagick/imagick:$v"
+
+# tideways: get-ext-path.php returns the .so file for the current PHP version (it fails if there is none)
+COPY --link --from=tideways /tideways/ /tmp/tideways/
+RUN set -xe; \
+    so="$(php /tmp/tideways/get-ext-path.php)"; \
+    cp "$so" "$(php-config --extension-dir)/tideways.so"; \
+    rm -rf /tmp/tideways
 
 # Gather all extensions in one directory, independent of PHP's internal API version
 RUN set -xe; \
