@@ -54,6 +54,21 @@ test-%: vendor
 		|| (docker logs test-php-$*-test7 && exit 1) # print logs in case of failure
 	docker rm -f test-php-$*-test7
 
+	# Tideways: TIDEWAYS_APIKEY enables the extension and starts the daemon (--dryrun: nothing is sent to Tideways)
+	docker rm -f test-php-$*-tideways 2> /dev/null || true # silence errors
+	docker run --platform=${DOCKER_PLATFORM} --rm --detach -v=$(PWD):/var/task:ro --name test-php-$*-tideways \
+		   -e BREF_RUNTIME=fpm -e TIDEWAYS_APIKEY=test -e TIDEWAYS_DAEMON_EXTRA=--dryrun \
+		   bref/php-$* test_8_tideways_handler.php
+	docker exec test-php-$*-tideways php test_8_tideways_invocation.php enabled \
+		|| (docker logs test-php-$*-tideways && exit 1) # print logs in case of failure
+	docker rm -f test-php-$*-tideways
+	docker run --platform=${DOCKER_PLATFORM} --rm --detach -v=$(PWD):/var/task:ro --name test-php-$*-tideways \
+		   -e BREF_RUNTIME=fpm \
+		   bref/php-$* test_8_tideways_handler.php
+	docker exec test-php-$*-tideways php test_8_tideways_invocation.php disabled \
+		|| (docker logs test-php-$*-tideways && exit 1) # print logs in case of failure
+	docker rm -f test-php-$*-tideways
+
 	echo "\033[1;32m✓ Tests succeeded\033[0m"
 
 vendor:

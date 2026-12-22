@@ -214,6 +214,21 @@ RUN set -xe; \
     find /usr/local/lib/php/extensions /usr/local/bin/php /usr/local/sbin/php-fpm -type f -exec strip --strip-all {} +
 
 
+# Tideways' daemon, and Bref's launcher that runs it in Lambda (src/tideways).
+# Nothing starts unless TIDEWAYS_APIKEY is set, see src/bootstrap.sh
+FROM --platform=$BUILDPLATFORM golang:1.25 AS tideways-launcher
+ARG TARGETARCH
+WORKDIR /src
+COPY src/tideways/go.mod src/tideways/*.go ./
+RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -trimpath -ldflags='-s -w' -o /bref-tideways .
+
+FROM build-environment AS tideways-daemon
+# https://github.com/tideways/container-images/tree/main/daemon
+COPY --link --from=ghcr.io/tideways/daemon:1.19.4 /usr/bin/tideways-daemon /tideways/tideways-daemon
+COPY --link --from=tideways-launcher /bref-tideways /tideways/bref-tideways
+RUN strip --strip-all /tideways/tideways-daemon
+
+
 # ----------------------------------------------------------------------------
 # The runtime image: Ubuntu, the libraries PHP needs, PHP and Bref's bootstrap
 FROM ubuntu:26.04 AS php
@@ -290,6 +305,9 @@ COPY --link src/php.ini /etc/php/conf.d/50-bref.ini
 # Before PHP 8.5, opcache is a shared extension
 RUN if [ "${PHP_VERSION}" -lt 85 ]; then echo 'zend_extension=opcache' > /etc/php/conf.d/10-opcache.ini; fi
 COPY --link src/php-fpm.conf /etc/php/php-fpm.conf
+
+COPY --link --from=tideways-daemon /tideways/tideways-daemon /tideways/bref-tideways /usr/local/lib/tideways/
+COPY --link src/tideways/tideways.ini /usr/local/lib/tideways/conf.d/tideways.ini
 
 COPY --link src/bootstrap.sh /var/runtime/bootstrap
 RUN chmod +x /var/runtime/bootstrap
