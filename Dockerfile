@@ -174,9 +174,7 @@ COPY --link --from=ghcr.io/php/pie:1.6.1-bin /pie /usr/local/bin/pie
 # Optional extensions, not enabled by default (users enable them with `extension=...`)
 ARG PHP_VERSION
 RUN pie install --skip-enable-extension --no-cache apcu/apcu:5.2.0
-# phpredis' latest release (6.3.0) does not compile with PHP 8.6: use its develop branch (pinned) until the next release
-RUN if [ "${PHP_VERSION}" -ge 86 ]; then v='dev-develop#959dee1ca9ed55500cf90365419f8232eca3a99c'; else v='6.3.0'; fi; \
-    pie install --skip-enable-extension --no-cache "phpredis/phpredis:$v"
+RUN pie install --skip-enable-extension --no-cache phpredis/phpredis:6.4.0
 
 # ds: 2.0 removed most of 1.x's classes (Vector, Deque, Stack, Queue…), so both majors are installed
 # as ds1.so and ds2.so, users enable one of them with `extension=ds1` or `extension=ds2`
